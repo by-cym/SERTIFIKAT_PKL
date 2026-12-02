@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-PKL Pro — Sistem Penilaian PKL &amp; Sertifikat Digital</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+            cinzel: ['Cinzel', 'serif'],
+          },
+          colors: {
+            navy: { 800: '#1e3a8a', 900: '#172554' },
+            gold: { 500: '#d97706', 600: '#b45309' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- ==================== GERBANG LOGIN ADMIN ==================== -->
+  <div id="admin-login-screen" class="fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-950 px-6 py-6 text-center border-b border-slate-800">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center mx-auto shadow-lg shadow-blue-500/30 mb-3">
+          <i data-lucide="shield-lock" class="w-6 h-6 text-white"></i>
+        </div>
+        <h1 class="text-lg font-extrabold text-white tracking-tight">E-PKL <span class="text-amber-400">PRO</span> — Panel Admin</h1>
+        <p id="login-school-label" class="text-xs text-slate-400 mt-1">SMK Santana 2 Cibatu - Garut</p>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-800 leading-relaxed">
+          Halaman pengelolaan nilai khusus <strong>Panitia / Admin PKL</strong>. Bagi siswa, silakan pindai <strong>QR Code</strong> pada sertifikat untuk melihat &amp; mengunduh sertifikat Anda.
+        </div>
+
+        <div>
+          <label for="admin-login-password" class="block text-xs font-bold text-slate-700 mb-1.5">Password / PIN Admin</label>
+          <div class="relative">
+            <input type="password" id="admin-login-password" required placeholder="Masukkan password admin..." class="w-full px-4 py-2.5 pr-11 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            <button type="button" onclick="toggleLoginPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" title="Tampilkan/Sembunyikan Password">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p id="admin-login-error" class="text-xs font-semibold text-rose-600 mt-1.5 hidden">Password admin salah. Silakan coba lagi.</p>
+        </div>
+
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Masuk ke Halaman Admin</span>
+        </button>
+
+        <p class="text-[11px] text-center text-slate-400 pt-1">
+          Password default awal: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">admin123</code> (dapat diubah di Pengaturan)
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden backdrop-blur-xs"></div>
+
+  <!-- Sidebar Admin -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-slate-900 text-white flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 shrink-0 shadow-xl">
+    <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+          <i data-lucide="award" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg tracking-tight leading-none">E-PKL <span class="text-amber-400">PRO</span></h1>
+          <p class="text-[11px] text-slate-400 mt-1">Penilaian &amp; Sertifikat</p>
+        </div>
+      </div>
+      <button onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+      <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-blue-600 text-white shadow-md shadow-blue-600/20">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span>Dashboard Analitik</span>
+      </button>
+      <button onclick="switchTab('nilai')" data-nav="nilai" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+        <i data-lucide="table-2" class="w-5 h-5"></i>
+        <span>Data Nilai Siswa (25 Kolom)</span>
+      </button>
+      <button onclick="switchTab('sertifikat')" data-nav="sertifikat" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+        <i data-lucide="file-badge" class="w-5 h-5"></i>
+        <span>Cetak Sertifikat &amp; Transkrip</span>
+      </button>
+      <button onclick="switchTab('sheets')" data-nav="sheets" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+        <i data-lucide="database" class="w-5 h-5"></i>
+        <span>Database Google Sheets</span>
+      </button>
+      <button onclick="switchTab('pengaturan')" data-nav="pengaturan" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span>Pengaturan Sekolah</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-800 space-y-2.5">
+      <div class="bg-slate-800/80 rounded-xl p-3.5 text-xs">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-slate-400">Status Database</span>
+          <span id="sidebar-sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
+          </span>
+        </div>
+        <p id="sidebar-school-name" class="font-semibold text-slate-200 truncate">SMK Santana 2 Cibatu - Garut</p>
+      </div>
+
+      <button onclick="logoutAdmin()" class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-rose-600/90 text-slate-300 hover:text-white border border-slate-700 transition">
+        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+        <span>Kunci / Logout Admin</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Bar Admin -->
+    <header id="admin-topbar" class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div>
+          <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-800">Dashboard Analitik</h2>
+          <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Ringkasan capaian nilai Praktik Kerja Lapangan (PKL)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="openAssessmentFormatModal()" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 transition">
+          <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+          <span>Format Penilaian</span>
+        </button>
+        <button onclick="pullFromGoogleSheets(true)" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-600"></i>
+          <span>Sinkron Sheet</span>
+        </button>
+        <button onclick="openStudentModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Input Nilai</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top Bar Khusus Siswa (Terkunci Read-Only saat Scan QR Code) -->
+    <header id="student-portal-bar" class="hidden sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-6 lg:px-8 py-3.5 flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 shrink-0">
+          <i data-lucide="badge-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm sm:text-base font-bold text-white">Sertifikat Digital PKL Terverifikasi</h2>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-slate-950 uppercase">Resmi</span>
+          </div>
+          <p id="portal-school-subtitle" class="text-xs text-slate-300">SMK Santana 2 Cibatu - Garut</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="window.print()" class="h-10 inline-flex items-center justify-center gap-2 px-4 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-700 text-white hover:bg-slate-700 transition whitespace-nowrap">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Cetak A4</span>
+        </button>
+        <button type="button" onclick="downloadCertificatePDF()" id="portal-btn-download-pdf" class="h-10 inline-flex items-center justify-center gap-2 px-4 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-md transition whitespace-nowrap">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>Download PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Views -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+
+      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <section id="tab-dashboard" class="tab-view space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Peserta PKL</p>
+              <h3 id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+              <p class="text-xs text-slate-500 mt-1">Siswa terdata</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <i data-lucide="users" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Rata-Rata Nilai Akhir</p>
+              <h3 id="kpi-avg" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">0.00</h3>
+              <p class="text-xs text-emerald-600 font-medium mt-1">Skala 0 – 100</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="trending-up" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tingkat Kelulusan</p>
+              <h3 id="kpi-pass" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">0%</h3>
+              <p id="kpi-pass-sub" class="text-xs text-slate-500 mt-1">0 dari 0 siswa lulus</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="award" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Mitra Industri (DU/DI)</p>
+              <h3 id="kpi-companies" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+              <p class="text-xs text-slate-500 mt-1">Perusahaan / Instansi PKL</p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i data-lucide="building-2" class="w-6 h-6"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
+            <h4 class="font-bold text-slate-800 mb-1">Distribusi Predikat Hasil PKL</h4>
+            <p class="text-xs text-slate-500 mb-4">Sebaran capaian kelulusan seluruh peserta</p>
+            <div class="h-64 relative">
+              <canvas id="chart-predikat"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs">
+            <h4 class="font-bold text-slate-800 mb-1">Rata-Rata Nilai per Kompetensi Keahlian</h4>
+            <p class="text-xs text-slate-500 mb-4">Perbandingan nilai akhir antar jurusan</p>
+            <div class="h-64 relative">
+              <canvas id="chart-jurusan"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div class="p-5 sm:px-6 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-slate-800">Peringkat 5 Nilai Tertinggi</h4>
+              <p class="text-xs text-slate-500">Pintasan cepat cetak sertifikat peserta terbaik</p>
+            </div>
+            <button onclick="switchTab('nilai')" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Lihat Semua →</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4 font-semibold">Rank</th>
+                  <th class="py-3 px-4 font-semibold">NIS</th>
+                  <th class="py-3 px-4 font-semibold">Nama Siswa</th>
+                  <th class="py-3 px-4 font-semibold">Jurusan</th>
+                  <th class="py-3 px-4 font-semibold">Perusahaan / Instansi</th>
+                  <th class="py-3 px-4 font-semibold text-center">Nilai Akhir</th>
+                  <th class="py-3 px-4 font-semibold text-center">Hasil</th>
+                  <th class="py-3 px-4 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="top-students-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: DATA NILAI (25 KOLOM) ==================== -->
+      <section id="tab-nilai" class="tab-view hidden space-y-5">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openStudentModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
+                <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Siswa
+              </button>
+              <button onclick="openAssessmentFormatModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 transition">
+                <i data-lucide="clipboard-list" class="w-4 h-4 text-amber-600"></i> Download Format Penilaian
+              </button>
+              <button onclick="downloadExcelTemplate()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Template Import Excel
+              </button>
+              <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer transition">
+                <i data-lucide="upload" class="w-4 h-4"></i> Import Excel / CSV
+                <input type="file" id="import-file-input" accept=".xlsx,.xls,.csv" onchange="handleImportFile(event)" class="hidden" />
+              </label>
+              <button onclick="exportData('xlsx')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Export Excel
+              </button>
+              <button onclick="exportData('csv')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">
+                <i data-lucide="file-text" class="w-4 h-4"></i> Export CSV
+              </button>
+            </div>
+
+            <button onclick="clearAllData()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition self-start md:self-auto">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> Kosongkan Data
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="search-input" oninput="renderTable()" placeholder="Cari NIS, Nama, atau Perusahaan..." class="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <select id="filter-jurusan" onchange="renderTable()" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">Semua Jurusan</option>
+            </select>
+            <select id="filter-hasil" onchange="renderTable()" class="px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">Semua Predikat Hasil</option>
+              <option value="Sangat Baik">Sangat Baik</option>
+              <option value="Baik">Baik</option>
+              <option value="Cukup">Cukup</option>
+              <option value="Kurang">Kurang</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-max min-w-full border-collapse text-xs">
+              <thead>
+                <tr class="text-[11px] font-bold uppercase tracking-wider text-white">
+                  <th colspan="7" class="py-2 px-3 bg-slate-800 text-left border-r border-slate-700">Data Identitas Siswa (1–7)</th>
+                  <th colspan="6" class="py-2 px-3 bg-blue-800 text-center border-r border-blue-700">Aspek 1: Penilaian Industri / DU-DI (8–13)</th>
+                  <th colspan="5" class="py-2 px-3 bg-indigo-800 text-center border-r border-indigo-700">Aspek 2: Penilaian Laporan PKL (14–18)</th>
+                  <th colspan="5" class="py-2 px-3 bg-teal-800 text-center border-r border-teal-700">Aspek 3: Penilaian Sidang / Ujian (19–23)</th>
+                  <th colspan="2" class="py-2 px-3 bg-amber-700 text-center border-r border-amber-600">Rekap (24–25)</th>
+                  <th rowspan="2" class="py-2 px-4 bg-slate-900 text-center">Aksi</th>
+                </tr>
+                <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-300 text-[11px]">
+                  <th class="py-2.5 px-3 text-center w-12 sticky-col-1 bg-slate-100 border-r border-slate-200">1. No</th>
+                  <th class="py-2.5 px-3 text-left w-24 sticky-col-2 bg-slate-100 border-r border-slate-200">2. NIS</th>
+                  <th class="py-2.5 px-3 text-left w-44 sticky-col-3 bg-slate-100 border-r border-slate-200">3. Nama</th>
+                  <th class="py-2.5 px-3 text-left">4. Jurusan</th>
+                  <th class="py-2.5 px-3 text-left">5. Nama perusahaan</th>
+                  <th class="py-2.5 px-3 text-center">6. Tgl lahir</th>
+                  <th class="py-2.5 px-3 text-left border-r border-slate-300">7. Tempat lahir</th>
+
+                  <th class="py-2.5 px-2.5 text-center bg-blue-50/70">8. Disiplin kerja</th>
+                  <th class="py-2.5 px-2.5 text-center bg-blue-50/70">9. Kemajuan &amp; motifasi kerja</th>
+                  <th class="py-2.5 px-2.5 text-center bg-blue-50/70">10. Kualitas kerja</th>
+                  <th class="py-2.5 px-2.5 text-center bg-blue-50/70">11. Inisatif &amp; keaktifan kerja</th>
+                  <th class="py-2.5 px-2.5 text-center bg-blue-50/70">12. Prilaku</th>
+                  <th class="py-2.5 px-3 text-center bg-blue-100/90 text-blue-900 font-bold border-r border-slate-300">13. Rata-rata</th>
+
+                  <th class="py-2.5 px-2.5 text-center bg-indigo-50/70">14. Sistematika penulisan laporan</th>
+                  <th class="py-2.5 px-2.5 text-center bg-indigo-50/70">15. Penggunaan bahasa indonesia</th>
+                  <th class="py-2.5 px-2.5 text-center bg-indigo-50/70">16. Kelengkapan lampuran</th>
+                  <th class="py-2.5 px-2.5 text-center bg-indigo-50/70">17. Ditik &amp; jilid rapih</th>
+                  <th class="py-2.5 px-3 text-center bg-indigo-100/90 text-indigo-900 font-bold border-r border-slate-300">18. Rata-rata</th>
+
+                  <th class="py-2.5 px-2.5 text-center bg-teal-50/70">19. Sikap</th>
+                  <th class="py-2.5 px-2.5 text-center bg-teal-50/70">20. Teori</th>
+                  <th class="py-2.5 px-2.5 text-center bg-teal-50/70">21. Praktik</th>
+                  <th class="py-2.5 px-2.5 text-center bg-teal-50/70">22. Kemampuan mengemukankan pendapat</th>
+                  <th class="py-2.5 px-3 text-center bg-teal-100/90 text-teal-900 font-bold border-r border-slate-300">23. Rata-rata</th>
+
+                  <th class="py-2.5 px-3 text-center bg-amber-100 text-amber-950 font-bold">24. Nilai akhir</th>
+                  <th class="py-2.5 px-3 text-center bg-amber-100 text-amber-950 font-bold border-r border-slate-300">25. Hasil</th>
+                </tr>
+              </thead>
+              <tbody id="nilai-table-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+            <span id="table-count-info">Menampilkan 0 data siswa</span>
+            <span>Geser tabel ke samping untuk melihat seluruh 25 kolom</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SERTIFIKAT & TRANSKRIP ==================== -->
+      <section id="tab-sertifikat" class="tab-view hidden space-y-5">
+        <!-- Toolbar Pilihan Peserta, Tanda Tangan, QR & Tombol Aksi -->
+        <div id="cert-admin-controls" class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+              <label for="cert-student-select" class="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">Pilih Peserta:</label>
+              <select id="cert-student-select" onchange="renderCertificate(this.value)" class="w-full xl:max-w-md h-[42px] px-3.5 text-sm rounded-xl border border-slate-200 bg-slate-50 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 truncate"></select>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 xl:flex items-center gap-2 shrink-0">
+              <button type="button" onclick="toggleSignaturePanel()" id="btn-toggle-ttd" class="h-[42px] px-3.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <i data-lucide="pen-tool" class="w-4 h-4 shrink-0"></i>
+                <span>Tanda Tangan</span>
+              </button>
+              <button type="button" onclick="testStudentCertLink()" class="h-[42px] px-3.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Buka halaman tampilan saat siswa scan QR">
+                <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+                <span>Tes Link QR</span>
+              </button>
+              <button type="button" onclick="copyStudentCertLink()" class="h-[42px] px-3.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <i data-lucide="link" class="w-4 h-4 shrink-0"></i>
+                <span>Salin Link QR</span>
+              </button>
+              <button type="button" onclick="window.print()" class="h-[42px] px-3.5 rounded-xl text-xs font-semibold bg-slate-800 text-white border border-slate-800 hover:bg-slate-900 transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs">
+                <i data-lucide="printer" class="w-4 h-4 shrink-0"></i>
+                <span>Cetak A4</span>
+              </button>
+              <button type="button" onclick="downloadCertificatePDF()" id="btn-download-pdf" class="col-span-2 sm:col-span-1 h-[42px] px-4 rounded-xl text-xs font-semibold bg-amber-600 text-white border border-amber-600 hover:bg-amber-700 transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs">
+                <i data-lucide="file-down" class="w-4 h-4 shrink-0"></i>
+                <span>Download PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Kelola Tanda Tangan Digital di Menu Sertifikat -->
+          <div id="cert-signature-panel" class="hidden pt-4 border-t border-slate-200 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="signature" class="w-4 h-4 text-indigo-600"></i> Tanda Tangan Digital Pejabat (Tampil di Sertifikat &amp; Transkrip Nilai)
+                </h4>
+                <p class="text-[11px] text-slate-500">Unggah foto/scan tanda tangan (latar putih otomatis dibersihkan menjadi transparan) atau gambar langsung.</p>
+              </div>
+              <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                <label for="ttd-size-range" class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">Tinggi TTD:</label>
+                <input type="range" id="ttd-size-range" min="38" max="86" value="58" oninput="updateSignatureSize(this.value)" class="w-24 accent-indigo-600 cursor-pointer" />
+                <span id="ttd-size-label" class="text-[11px] font-bold text-slate-700 w-9 text-right">58px</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- TTD Kepala Sekolah -->
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-24 h-14 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
+                    <img id="preview-ttd-kepsek" src="" alt="TTD Kepsek" class="max-h-12 max-w-full object-contain hidden" />
+                    <span id="empty-ttd-kepsek" class="text-[10px] text-slate-400 text-center px-1">Belum ada TTD</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-800">1. Kepala Sekolah</div>
+                    <div id="ttd-label-kepsek" class="text-[11px] text-slate-500 truncate">Drs. H. Ahmad Fauzi, M.Pd</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                  <label class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer transition inline-flex items-center gap-1">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-blue-600"></i> Upload
+                    <input type="file" accept="image/*" onchange="handleSignatureUpload(event, 'kepsek')" class="hidden" />
+                  </label>
+                  <button type="button" onclick="openSignaturePad('kepsek')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition inline-flex items-center gap-1">
+                    <i data-lucide="pen" class="w-3.5 h-3.5"></i> Gambar
+                  </button>
+                  <button type="button" onclick="clearSignature('kepsek')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition" title="Hapus TTD Kepala Sekolah">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- TTD Ketua Pokja PKL / Pejabat 2 -->
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-24 h-14 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
+                    <img id="preview-ttd-signer2" src="" alt="TTD Pejabat 2" class="max-h-12 max-w-full object-contain hidden" />
+                    <span id="empty-ttd-signer2" class="text-[10px] text-slate-400 text-center px-1">Belum ada TTD</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div id="ttd-role-signer2" class="text-xs font-bold text-slate-800">2. Ketua Pokja PKL</div>
+                    <div id="ttd-label-signer2" class="text-[11px] text-slate-500 truncate">Budi Santoso, S.Kom</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                  <label class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer transition inline-flex items-center gap-1">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-blue-600"></i> Upload
+                    <input type="file" accept="image/*" onchange="handleSignatureUpload(event, 'signer2')" class="hidden" />
+                  </label>
+                  <button type="button" onclick="openSignaturePad('signer2')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition inline-flex items-center gap-1">
+                    <i data-lucide="pen" class="w-3.5 h-3.5"></i> Gambar
+                  </button>
+                  <button type="button" onclick="clearSignature('signer2')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition" title="Hapus TTD Pejabat 2">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Viewport Pratinjau Sertifikat A4 Landscape (297mm x 210mm = 1123px x 794px) -->
+        <div id="cert-viewport-box" class="bg-slate-200/80 rounded-2xl p-4 sm:p-6 border border-slate-300 overflow-hidden flex justify-center">
+          <div id="cert-scale-host" class="w-full flex justify-center overflow-hidden">
+            <div id="print-area" class="cert-wrapper">
+
+              <!-- ==================== HALAMAN 1: SERTIFIKAT KELULUSAN PKL ==================== -->
+              <div id="cert-page-1" class="cert-page">
+                <div class="cert-border-outer"></div>
+                <div class="cert-border-inner"></div>
+                <div class="corner-ornament corner-tl"></div>
+                <div class="corner-ornament corner-tr"></div>
+                <div class="corner-ornament corner-bl"></div>
+                <div class="corner-ornament corner-br"></div>
+                <img id="cert-watermark-img" src="" alt="" class="cert-watermark hidden" />
+
+                <div class="cert-inner-content">
+                  <!-- Kop Sekolah -->
+                  <div class="cert-kop-wrap">
+                    <table class="cert-kop-table">
+                      <tr>
+                        <td id="cert-logo-cell" class="cert-logo-cell hidden">
+                          <img id="cert-logo-img" src="" alt="Logo Sekolah" class="cert-logo-img" />
+                        </td>
+                        <td class="cert-kop-text-cell">
+                          <div id="cert-instansi" class="cert-instansi">YAYASAN PENDIDIKAN SANTANA • DINAS PENDIDIKAN</div>
+                          <h1 id="cert-school-name" class="cert-school-name">SMK SANTANA 2 CIBATU - GARUT</h1>
+                          <div id="cert-school-address" class="cert-school-address">Jl. Raya Cibatu - Garut, Kab. Garut, Jawa Barat</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </div>
+
+                  <!-- Judul Sertifikat -->
+                  <div class="cert-title-wrap">
+                    <h2 class="cert-main-title">SERTIFIKAT</h2>
+                    <div class="cert-sub-title">PRAKTIK KERJA LAPANGAN (PKL)</div>
+                    <div class="cert-no-text">Nomor: <strong id="cert-number">421.5/001/PKL/2026</strong></div>
+                  </div>
+
+                  <!-- Identitas & Keterangan -->
+                  <div class="cert-body-wrap">
+                    <div class="cert-given-to">Diberikan kepada:</div>
+                    <div class="cert-student-name-box">
+                      <h3 id="cert-student-name" class="cert-student-name">NAMA SISWA</h3>
+                    </div>
+
+                    <table class="cert-bio-table">
+                      <tbody>
+                        <tr>
+                          <td class="cert-bio-label">Nomor Induk Siswa (NIS)</td>
+                          <td class="cert-bio-colon">:</td>
+                          <td id="cert-student-nis" class="cert-bio-val-bold">000000</td>
+                        </tr>
+                        <tr>
+                          <td class="cert-bio-label">Tempat, Tanggal Lahir</td>
+                          <td class="cert-bio-colon">:</td>
+                          <td id="cert-student-ttl" class="cert-bio-val">-</td>
+                        </tr>
+                        <tr>
+                          <td class="cert-bio-label">Kompetensi Keahlian</td>
+                          <td class="cert-bio-colon">:</td>
+                          <td id="cert-student-jurusan" class="cert-bio-val-bold">-</td>
+                        </tr>
+                      </tbody>
+                    </table>
+
+                    <p id="cert-narasi" class="cert-narasi-text"></p>
+
+                    <div class="cert-pill-wrap">
+                      <span class="cert-score-pill">
+                        Nilai Akhir: <strong id="cert-final-score" class="cert-pill-num">0.00</strong>
+                        <span class="cert-pill-sep">|</span>
+                        Predikat: <strong id="cert-final-grade" class="cert-pill-grade">SANGAT BAIK</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Tanda Tangan & QR Code (3 Kolom Tetap) -->
+                  <table class="cert-sign-table">
+                    <tr>
+                      <td class="cert-sign-col">
+                        <div class="cert-sign-role">Mengetahui,<br><strong>Kepala Sekolah</strong></div>
+                        <div class="cert-sign-space">
+                          <img id="cert-kepsek-ttd-img" src="" alt="" class="cert-ttd-img hidden" />
+                        </div>
+                        <div id="cert-kepsek-name" class="cert-sign-name">Drs. H. Ahmad Fauzi, M.Pd</div>
+                        <div id="cert-kepsek-nip" class="cert-sign-nip">NIP. 19700101 199802 1 001</div>
+                      </td>
+                      <td class="cert-qr-col">
+                        <div id="cert-qrcode" class="cert-qr-box"></div>
+                        <div class="cert-qr-label">SCAN UNDUH SERTIFIKAT</div>
+                      </td>
+                      <td class="cert-sign-col">
+                        <div class="cert-sign-role"><span id="cert-city-date">Garut, 01 Desember 2026</span><br><strong id="cert-signer2-role">Ketua Pokja PKL</strong></div>
+                        <div class="cert-sign-space">
+                          <img id="cert-signer2-ttd-img" src="" alt="" class="cert-ttd-img hidden" />
+                        </div>
+                        <div id="cert-signer2-name" class="cert-sign-name">Budi Santoso, S.Kom</div>
+                        <div id="cert-signer2-nip" class="cert-sign-nip">NIP. 19850512 201001 1 008</div>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+              </div>
+
+              <!-- ==================== HALAMAN 2: TRANSKRIP RINCIAN NILAI PKL ==================== -->
+              <div id="cert-page-2" class="cert-page">
+                <div class="cert-border-outer"></div>
+                <div class="cert-border-inner"></div>
+                <div class="corner-ornament corner-tl"></div>
+                <div class="corner-ornament corner-tr"></div>
+                <div class="corner-ornament corner-bl"></div>
+                <div class="corner-ornament corner-br"></div>
+
+                <div class="cert-inner-content">
+                  <!-- Header Transkrip -->
+                  <table class="trans-header-table">
+                    <tr>
+                      <td style="text-align: left; vertical-align: middle;">
+                        <h2 class="trans-main-title">DAFTAR NILAI PRAKTIK KERJA LAPANGAN</h2>
+                        <div id="trans-school-name" class="trans-school-sub">SMK SANTANA 2 CIBATU - GARUT</div>
+                      </td>
+                      <td style="text-align: right; vertical-align: middle; font-size: 13px; color: #334155;">
+                        <div>No. Sertifikat: <strong id="trans-cert-number" style="color: #0f172a;">-</strong></div>
+                        <div style="margin-top: 3px;">Tempat PKL: <strong id="trans-company" style="color: #1e3a8a;">-</strong></div>
+                      </td>
+                    </tr>
+                  </table>
+
+                  <!-- Identitas Ringkas -->
+                  <div class="cert-identitas-box">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+                      <tr>
+                        <td style="width: 50%; padding: 2px 0;">
+                          <span style="color: #64748b; display: inline-block; width: 150px;">Nama Peserta</span>: <strong id="trans-name" style="color: #0f172a;">-</strong>
+                        </td>
+                        <td style="width: 50%; padding: 2px 0;">
+                          <span style="color: #64748b; display: inline-block; width: 165px;">Tempat, Tgl Lahir</span>: <span id="trans-ttl" style="font-weight: 600; color: #0f172a;">-</span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 2px 0;">
+                          <span style="color: #64748b; display: inline-block; width: 150px;">Nomor Induk Siswa</span>: <strong id="trans-nis" style="color: #0f172a;">-</strong>
+                        </td>
+                        <td style="padding: 2px 0;">
+                          <span style="color: #64748b; display: inline-block; width: 165px;">Kompetensi Keahlian</span>: <strong id="trans-jurusan" style="color: #0f172a;">-</strong>
+                        </td>
+                      </tr>
+                    </table>
+                  </div>
+
+                  <!-- Grid 3 Kolom Seimbang untuk Tabel Nilai A, B, dan C -->
+                  <table class="trans-three-cols">
+                    <tr>
+                      <!-- ASPEK A -->
+                      <td class="trans-col-cell">
+                        <table class="score-table-box">
+                          <thead>
+                            <tr class="cert-table-head">
+                              <th class="th-left">A. PENILAIAN INDUSTRI</th>
+                              <th class="th-right">Nilai</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr><td class="td-item">1. Disiplin kerja</td><td id="t-disiplin" class="td-val">0</td></tr>
+                            <tr><td class="td-item">2. Kemajuan &amp; motivasi kerja</td><td id="t-motivasi" class="td-val">0</td></tr>
+                            <tr><td class="td-item">3. Kualitas kerja</td><td id="t-kualitas" class="td-val">0</td></tr>
+                            <tr><td class="td-item">4. Inisiatif &amp; keaktifan kerja</td><td id="t-inisiatif" class="td-val">0</td></tr>
+                            <tr><td class="td-item">5. Perilaku</td><td id="t-perilaku" class="td-val">0</td></tr>
+                          </tbody>
+                          <tfoot>
+                            <tr class="cert-table-foot">
+                              <td class="tf-left">Rata-Rata Nilai Industri</td>
+                              <td id="t-rata-industri" class="tf-right">0.00</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </td>
+
+                      <!-- ASPEK B -->
+                      <td class="trans-col-cell">
+                        <table class="score-table-box">
+                          <thead>
+                            <tr class="cert-table-head">
+                              <th class="th-left">B. PENILAIAN LAPORAN</th>
+                              <th class="th-right">Nilai</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr><td class="td-item">1. Sistematika penulisan</td><td id="t-sistematika" class="td-val">0</td></tr>
+                            <tr><td class="td-item">2. Penggunaan bhs. Indonesia</td><td id="t-bahasa" class="td-val">0</td></tr>
+                            <tr><td class="td-item">3. Kelengkapan lampiran</td><td id="t-lampiran" class="td-val">0</td></tr>
+                            <tr><td class="td-item">4. Diketik dan jilid rapi</td><td id="t-kerapihan" class="td-val">0</td></tr>
+                            <tr><td class="td-item-empty">&nbsp;</td><td class="td-val-empty">&nbsp;</td></tr>
+                          </tbody>
+                          <tfoot>
+                            <tr class="cert-table-foot">
+                              <td class="tf-left">Rata-Rata Nilai Laporan</td>
+                              <td id="t-rata-laporan" class="tf-right">0.00</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </td>
+
+                      <!-- ASPEK C -->
+                      <td class="trans-col-cell">
+                        <table class="score-table-box">
+                          <thead>
+                            <tr class="cert-table-head">
+                              <th class="th-left">C. PENILAIAN SIDANG</th>
+                              <th class="th-right">Nilai</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr><td class="td-item">1. Sikap</td><td id="t-sikap" class="td-val">0</td></tr>
+                            <tr><td class="td-item">2. Teori</td><td id="t-teori" class="td-val">0</td></tr>
+                            <tr><td class="td-item">3. Praktik</td><td id="t-praktik" class="td-val">0</td></tr>
+                            <tr><td class="td-item">4. Kemampuan berpendapat</td><td id="t-pendapat" class="td-val">0</td></tr>
+                            <tr><td class="td-item-empty">&nbsp;</td><td class="td-val-empty">&nbsp;</td></tr>
+                          </tbody>
+                          <tfoot>
+                            <tr class="cert-table-foot">
+                              <td class="tf-left">Rata-Rata Nilai Sidang</td>
+                              <td id="t-rata-sidang" class="tf-right">0.00</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </td>
+                    </tr>
+                  </table>
+
+                  <!-- Footer Rekap & Tanda Tangan Halaman 2 -->
+                  <table class="trans-footer-table">
+                    <tr>
+                      <td class="cert-sign-col">
+                        <div class="cert-sign-role">Mengetahui,<br><strong>Kepala Sekolah</strong></div>
+                        <div class="cert-sign-space">
+                          <img id="trans-kepsek-ttd-img" src="" alt="" class="cert-ttd-img hidden" />
+                        </div>
+                        <div id="trans-kepsek-name" class="cert-sign-name">Drs. H. Ahmad Fauzi, M.Pd</div>
+                        <div id="trans-kepsek-nip" class="cert-sign-nip">NIP. 19700101 199802 1 001</div>
+                      </td>
+
+                      <td style="width: 32%; text-align: center; vertical-align: middle; padding: 0 8px;">
+                        <div class="cert-score-box">
+                          <table style="width: 100%; border-collapse: collapse;">
+                            <tr>
+                              <td style="width: 48%; text-align: center; border-right: 1.5px solid #fcd34d; padding-right: 8px;">
+                                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Nilai Akhir</div>
+                                <div id="t-nilai-akhir" style="font-size: 24px; font-weight: 800; color: #172554; margin-top: 2px;">0.00</div>
+                              </td>
+                              <td style="width: 52%; text-align: center; padding-left: 8px;">
+                                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Predikat</div>
+                                <div id="t-hasil" style="font-size: 16px; font-weight: 800; color: #b45309; text-transform: uppercase; margin-top: 4px;">SANGAT BAIK</div>
+                              </td>
+                            </tr>
+                          </table>
+                        </div>
+                      </td>
+
+                      <td class="cert-sign-col">
+                        <div class="cert-sign-role"><span id="trans-city-date">Garut, 01 Desember 2026</span><br><strong id="trans-signer2-role">Ketua Pokja PKL</strong></div>
+                        <div class="cert-sign-space">
+                          <img id="trans-signer2-ttd-img" src="" alt="" class="cert-ttd-img hidden" />
+                        </div>
+                        <div id="trans-signer2-name" class="cert-sign-name">Budi Santoso, S.Kom</div>
+                        <div id="trans-signer2-nip" class="cert-sign-nip">NIP. 19850512 201001 1 008</div>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: DATABASE GOOGLE SHEETS ==================== -->
+      <section id="tab-sheets" class="tab-view hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-800">Koneksi Database Google Sheets</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Hubungkan aplikasi dengan Google Apps Script Web App untuk penyimpanan cloud gratis &amp; real-time</p>
+              </div>
+              <span id="gs-status-pill" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Belum Terhubung</span>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">URL Google Apps Script Web App</label>
+                <input type="url" id="gs-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+
+              <label class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="gs-autosync-checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+                <div>
+                  <span class="block text-xs font-bold text-slate-800">Aktifkan Auto-Sync Otomatis</span>
+                  <span class="block text-[11px] text-slate-500">Setiap kali menambah, mengedit, menghapus, atau mengimpor data, perubahan langsung dikirim ke Google Sheets.</span>
+                </div>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-3 pt-2">
+                <button onclick="saveGoogleSheetsConfig()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
+                  <i data-lucide="save" class="w-4 h-4"></i> Simpan Konfigurasi
+                </button>
+                <button onclick="pullFromGoogleSheets(true)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+                  <i data-lucide="cloud-download" class="w-4 h-4"></i> Tarik Data dari Sheet (Pull)
+                </button>
+                <button onclick="pushToGoogleSheets(true)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+                  <i data-lucide="cloud-upload" class="w-4 h-4"></i> Kirim Semua ke Sheet (Push)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 text-slate-200 rounded-2xl p-6 space-y-4">
+            <h4 class="font-bold text-white flex items-center gap-2 text-sm">
+              <i data-lucide="book-open" class="w-4 h-4 text-amber-400"></i> Panduan Aktivasi Google Sheets
+            </h4>
+            <ol class="text-xs space-y-2.5 text-slate-300 list-decimal list-inside leading-relaxed">
+              <li>Buka <strong>Google Sheets</strong> baru di Google Drive Anda.</li>
+              <li>Klik menu <strong>Ekstensi → Apps Script</strong>.</li>
+              <li>Hapus kode bawaan, lalu tempel kode <code>Code.gs</code>.</li>
+              <li>Klik tombol <strong>Terapkan (Deploy) → Deployment baru</strong>.</li>
+              <li>Pilih jenis <strong>Aplikasi web</strong>, Jalankan sebagai: <strong>Saya (Me)</strong>, dan Yang memiliki akses: <strong>Siapa saja (Anyone)</strong>.</li>
+              <li>Salin <strong>URL Aplikasi Web</strong> dan tempel di formulir samping ini.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: PENGATURAN SEKOLAH ==================== -->
+      <section id="tab-pengaturan" class="tab-view hidden space-y-6">
+        <form onsubmit="saveAppSettings(event)" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+            <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+              <i data-lucide="school" class="w-5 h-5 text-blue-600"></i> Identitas Sekolah, Keterangan &amp; QR Link
+            </h3>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Instansi / Yayasan / Dinas (Baris Atas Kop)</label>
+              <input type="text" id="set-instansi" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sekolah</label>
+              <input type="text" id="set-school-name" oninput="updateSettingsPreview()" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat &amp; Kontak Sekolah</label>
+              <input type="text" id="set-school-address" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Awalan Nomor Sertifikat</label>
+                <input type="text" id="set-cert-prefix" placeholder="421.5/" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">URL Website Aplikasi (Untuk QR Code)</label>
+                <input type="url" id="set-app-url" placeholder="https://sertifikat-pkl.sekolah.sch.id" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+              </div>
+            </div>
+
+            <!-- Pengaturan Waktu & Redaksi Keterangan Sertifikat -->
+            <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3">
+              <p class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                <i data-lucide="file-edit" class="w-4 h-4 text-blue-600"></i> Waktu Pelaksanaan &amp; Redaksi Keterangan Sertifikat
+              </p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Tanggal Mulai PKL</label>
+                  <input type="date" id="set-tgl-mulai" onchange="updateSettingsPreview()" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Tanggal Selesai PKL</label>
+                  <input type="date" id="set-tgl-selesai" onchange="updateSettingsPreview()" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-[11px] font-semibold text-slate-700">Teks Keterangan Sertifikat (Dapat Diedit Bebas)</label>
+                  <button type="button" onclick="resetDefaultNarasi()" class="text-[11px] font-semibold text-blue-700 hover:underline">Reset Default</button>
+                </div>
+                <textarea id="set-cert-narasi" rows="3" oninput="updateSettingsPreview()" required class="w-full px-3 py-2 text-xs leading-relaxed rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span class="text-[10px] text-slate-500">Sisipkan variabel:</span>
+                  <button type="button" onclick="insertNarasiTag('{sekolah}')" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-blue-700 hover:bg-blue-50">{sekolah}</button>
+                  <button type="button" onclick="insertNarasiTag('{jurusan}')" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-blue-700 hover:bg-blue-50">{jurusan}</button>
+                  <button type="button" onclick="insertNarasiTag('{perusahaan}')" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-blue-700 hover:bg-blue-50">{perusahaan}</button>
+                  <button type="button" onclick="insertNarasiTag('{tgl_mulai}')" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-blue-700 hover:bg-blue-50">{tgl_mulai}</button>
+                  <button type="button" onclick="insertNarasiTag('{tgl_selesai}')" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-blue-700 hover:bg-blue-50">{tgl_selesai}</button>
+                </div>
+              </div>
+
+              <div class="bg-white/95 rounded-lg p-3 border border-blue-100 text-xs text-slate-700 leading-relaxed">
+                <span class="font-bold text-slate-800 block mb-1 text-[11px]">Pratinjau Hasil di Sertifikat:</span>
+                <span id="settings-narasi-preview"></span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Logo Sekolah (PNG/JPG)</label>
+              <div class="flex items-center gap-4 mt-1">
+                <img id="set-logo-preview" src="" alt="Preview Logo" class="w-14 h-14 rounded-xl border border-slate-200 object-contain bg-slate-50 hidden" />
+                <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-6">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+              <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+                <i data-lucide="pen-tool" class="w-5 h-5 text-indigo-600"></i> Pejabat Penandatangan Sertifikat
+              </h3>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tempat &amp; Tanggal Terbit Sertifikat</label>
+                <input type="text" id="set-city-date" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kepala Sekolah</label>
+                  <input type="text" id="set-kepsek-name" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Kepala Sekolah</label>
+                  <input type="text" id="set-kepsek-nip" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan Penandatangan 2</label>
+                  <input type="text" id="set-signer2-role" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pejabat 2</label>
+                  <input type="text" id="set-signer2-name" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Pejabat 2</label>
+                  <input type="text" id="set-signer2-nip" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+              <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+                <i data-lucide="calculator" class="w-5 h-5 text-amber-600"></i> Bobot Nilai Akhir &amp; Predikat (%)
+              </h3>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Aspek Industri (%)</label>
+                  <input type="number" id="set-w-industri" min="0" max="100" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Aspek Laporan (%)</label>
+                  <input type="number" id="set-w-laporan" min="0" max="100" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Aspek Sidang (%)</label>
+                  <input type="number" id="set-w-sidang" min="0" max="100" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Min. Sangat Baik</label>
+                  <input type="number" id="set-min-sb" min="0" max="100" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Min. Baik</label>
+                  <input type="number" id="set-min-b" min="0" max="100" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Min. Cukup (Lulus)</label>
+                  <input type="number" id="set-min-c" min="0" max="100" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Keamanan Akses Admin -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+              <h3 class="font-bold text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> Keamanan Akses Halaman Admin
+              </h3>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Password / PIN Login Admin</label>
+                <input type="text" id="set-admin-password" required minlength="4" placeholder="Minimal 4 karakter" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 font-mono" />
+                <p class="text-[11px] text-slate-500 mt-1">Password ini melindungi halaman pengelolaan nilai agar siswa yang memindai QR Code tidak dapat mengubah nilai.</p>
+              </div>
+
+              <div class="pt-1 flex justify-end">
+                <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i> Simpan &amp; Perbarui Semua Pengaturan
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODAL FORM CRUD SISWA ==================== -->
+  <div id="student-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="modal-title" class="font-bold text-base">Tambah Data Nilai Siswa PKL</h3>
+          <p class="text-xs text-slate-400">Rata-rata aspek dan nilai akhir otomatis dihitung saat Anda mengisi nilai</p>
+        </div>
+        <button onclick="closeStudentModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="student-form" onsubmit="saveStudentForm(event)" class="p-6 overflow-y-auto space-y-6 flex-1">
+        <input type="hidden" id="f-id" />
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">A. Identitas Siswa &amp; Perusahaan / Instansi (Kolom 2–7)</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">2. NIS *</label>
+              <input type="text" id="f-nis" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">3. Nama Lengkap *</label>
+              <input type="text" id="f-nama" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">4. Jurusan / Kompetensi Keahlian *</label>
+              <input type="text" id="f-jurusan" required placeholder="Contoh: Rekayasa Perangkat Lunak" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">5. Nama Perusahaan / Instansi *</label>
+              <input type="text" id="f-perusahaan" required placeholder="Contoh: Kantor Desa Wanakerta" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">6. Tanggal Lahir *</label>
+              <input type="date" id="f-tglLahir" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">7. Tempat Lahir *</label>
+              <input type="text" id="f-tempatLahir" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-blue-50/60 p-4 rounded-xl border border-blue-100">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-blue-900">B. Aspek 1 — Penilaian Industri / DU-DI (Kolom 8–13)</h4>
+            <span class="text-xs font-bold text-blue-700">13. Rata-rata: <span id="live-rata-industri">0.00</span></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">8. Disiplin kerja</label>
+              <input type="number" id="f-disiplin" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">9. Kemajuan &amp; motifasi</label>
+              <input type="number" id="f-motivasi" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">10. Kualitas kerja</label>
+              <input type="number" id="f-kualitas" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">11. Inisatif &amp; keaktifan</label>
+              <input type="number" id="f-inisiatif" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">12. Prilaku</label>
+              <input type="number" id="f-perilaku" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-indigo-50/60 p-4 rounded-xl border border-indigo-100">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-900">C. Aspek 2 — Penilaian Laporan PKL (Kolom 14–18)</h4>
+            <span class="text-xs font-bold text-indigo-700">18. Rata-rata: <span id="live-rata-laporan">0.00</span></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">14. Sistematika penulisan</label>
+              <input type="number" id="f-sistematika" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">15. Penggunaan bhs indonesia</label>
+              <input type="number" id="f-bahasa" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">16. Kelengkapan lampuran</label>
+              <input type="number" id="f-lampiran" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">17. Ditik dan jilid rapih</label>
+              <input type="number" id="f-kerapihan" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-teal-50/60 p-4 rounded-xl border border-teal-100">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-teal-900">D. Aspek 3 — Penilaian Sidang / Ujian (Kolom 19–23)</h4>
+            <span class="text-xs font-bold text-teal-700">23. Rata-rata: <span id="live-rata-sidang">0.00</span></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">19. Sikap</label>
+              <input type="number" id="f-sikap" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">20. Teori</label>
+              <input type="number" id="f-teori" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">21. Praktik</label>
+              <input type="number" id="f-praktik" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">22. Mengemukakan pendapat</label>
+              <input type="number" id="f-pendapat" min="0" max="100" step="0.01" required oninput="recalcModalScores()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-6">
+            <div>
+              <span class="block text-[11px] font-semibold text-slate-500 uppercase">24. Nilai Akhir</span>
+              <span id="live-nilai-akhir" class="text-2xl font-extrabold text-slate-900">0.00</span>
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-slate-500 uppercase">25. Hasil / Predikat</span>
+              <span id="live-hasil" class="text-lg font-extrabold text-amber-700">-</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeStudentModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm">Simpan Data Siswa</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL GAMBAR TANDA TANGAN ==================== -->
+  <div id="signature-pad-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="sig-pad-title" class="font-bold text-sm">Gambar Tanda Tangan Digital</h3>
+          <p class="text-[11px] text-slate-400">Goreskan tanda tangan menggunakan mouse atau layar sentuh</p>
+        </div>
+        <button type="button" onclick="closeSignaturePad()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 overflow-hidden flex justify-center">
+          <canvas id="signature-canvas" width="440" height="170" class="bg-white touch-none cursor-crosshair w-full"></canvas>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="clearSignatureCanvas()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1.5">
+            <i data-lucide="eraser" class="w-4 h-4"></i> Hapus Coretan
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSignaturePad()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Batal</button>
+            <button type="button" onclick="saveSignatureFromCanvas()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm">Gunakan Tanda Tangan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DOWNLOAD FORMAT PENILAIAN ==================== -->
+  <div id="assessment-format-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Download Format Lembar Penilaian PKL</h3>
+          <p class="text-xs text-slate-400">Format resmi untuk Pembimbing Industri (DU/DI), Pembimbing Laporan &amp; Penguji Sidang</p>
+        </div>
+        <button type="button" onclick="closeAssessmentFormatModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs text-slate-700 space-y-1.5">
+          <div class="font-bold text-slate-900">Komponen Penilaian Tercantum (13 Indikator Utama):</div>
+          <ul class="list-disc list-inside space-y-1 text-slate-600">
+            <li><strong>Aspek 1 — Penilaian Industri / DU-DI:</strong> Disiplin kerja, Kemajuan &amp; motivasi kerja, Kualitas kerja, Inisiatif &amp; keaktifan kerja, Perilaku.</li>
+            <li><strong>Aspek 2 — Penilaian Laporan PKL:</strong> Sistematika penulisan laporan, Penggunaan bahasa Indonesia, Kelengkapan lampiran, Diketik &amp; jilid rapi.</li>
+            <li><strong>Aspek 3 — Penilaian Sidang / Ujian:</strong> Sikap, Teori, Praktik, Kemampuan mengemukakan pendapat.</li>
+          </ul>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-3">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+              </div>
+              <h4 class="font-bold text-sm text-slate-900">Format Penilaian Excel (.xlsx)</h4>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Berisi 2 sheet: <strong>Form Penilaian Individu</strong> (dilengkapi kop sekolah, rumus rata-rata &amp; nilai akhir otomatis) dan <strong>Rekap Kolektif 25 Kolom</strong> yang siap diimpor kembali ke sistem.
+              </p>
+            </div>
+            <button type="button" onclick="downloadAssessmentExcel()" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition inline-flex items-center justify-center gap-2 shadow-xs">
+              <i data-lucide="download" class="w-4 h-4"></i> Download Format Excel
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/50 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center mb-3">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+              </div>
+              <h4 class="font-bold text-sm text-slate-900">Blangko Penilaian Cetak (PDF A4)</h4>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Lembar penilaian fisik siap cetak ukuran A4 dengan kop sekolah, kolom biodata siswa &amp; perusahaan, tabel rubrik 3 aspek, panduan predikat, serta kolom tanda tangan penilai.
+              </p>
+            </div>
+            <button type="button" onclick="downloadAssessmentPDF()" id="btn-download-rubric-pdf" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition inline-flex items-center justify-center gap-2 shadow-xs">
+              <i data-lucide="file-down" class="w-4 h-4"></i> Download Blangko PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script src="app.js"></script>
+</body>
+</html>
